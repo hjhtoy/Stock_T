@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>T 操作计算器</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="app-head">
+      <div class="brand">
+        <div class="eyebrow">Intraday T · Global Markets</div>
+        <h1>T 操作计算器</h1>
+        <p class="sub">关注行情，测算每一次买卖的价差与收益。</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-ghost" id="refresh-quotes" type="button">刷新行情</button>
+        <button class="btn btn-primary" id="add-stock" type="button">添加股票</button>
+        <button class="btn btn-ghost settings-trigger" id="open-settings" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">设置</button>
+      </div>
+    </header>
+
+    <p id="quote-summary" class="status-message" role="status" aria-live="polite" hidden></p>
+    <div class="workspace-toolbar">
+      <div class="workspace-meta"><p id="stock-count">0 只股票</p><span id="auto-refresh-status" hidden></span></div>
+      <div class="toolbar-switches">
+        <div class="manual-price" role="group" aria-label="手动设置最新价">
+          <input class="manual-price-input" id="manual-price" type="text" inputmode="decimal" placeholder="手动最新价" autocomplete="off" aria-label="手动输入最新价格" aria-describedby="manual-price-status" />
+          <button class="btn btn-ghost" id="apply-manual-price" type="button">应用</button>
+        </div>
+        <div class="view-switch filter-switch" role="group" aria-label="显示范围">
+          <button class="btn" id="filter-all" type="button" aria-pressed="true">全部</button>
+          <button class="btn" id="filter-active" type="button" aria-pressed="false">进行中</button>
+          <button class="btn" id="filter-done" type="button" aria-pressed="false">已完成</button>
+        </div>
+        <select class="stock-picker" id="stock-picker" aria-label="按股票筛选"></select>
+        <div class="view-switch" role="group" aria-label="股票视图">
+          <button class="btn" id="view-cards" type="button" aria-label="卡片视图" aria-pressed="true">卡片</button>
+          <button class="btn" id="view-list" type="button" aria-label="列表视图" aria-pressed="false">列表</button>
+        </div>
+      </div>
+    </div>
+    <p id="manual-price-status" class="manual-status" role="status" aria-live="polite"></p>
+    <div class="grid" id="cards"></div>
+    <footer class="page-footer">
+      <section class="total" aria-label="收益汇总">
+        <div><p>净利估算合计 · 按币种</p><strong id="grand-total">—</strong></div>
+      </section>
+      <p class="data-note">行情来源：腾讯财经。免费行情可能延迟；休市时显示最近交易日的分时数据。图表时间为交易所当地时间。</p>
+    </footer>
+  </main>
+
+  <dialog id="settings-dialog" aria-labelledby="settings-dialog-title">
+    <form id="settings-form" novalidate>
+      <div class="dialog-head">
+        <div><div class="eyebrow">Preferences</div><h2 id="settings-dialog-title">页面设置</h2></div>
+        <button class="btn btn-ghost btn-icon" id="close-settings" type="button" aria-label="关闭设置">×</button>
+      </div>
+      <fieldset class="settings-section">
+        <legend>交易费用</legend>
+        <label class="toggle"><input type="checkbox" id="include-fees" checked /><span class="switch" aria-hidden="true"></span>计入手续费</label>
+        <div class="settings-fields">
+          <label class="settings-field" for="commission-rate"><span>佣金费率（万分之）</span><input id="commission-rate" type="text" inputmode="decimal" value="2.5" aria-label="佣金万分之" /></label>
+          <label class="settings-field" for="min-commission"><span>单边最低佣金</span><input id="min-commission" type="text" inputmode="decimal" value="5" /></label>
+          <label class="settings-field" for="platform-fee"><span>单边平台费</span><input id="platform-fee" type="text" inputmode="decimal" value="0" /></label>
+        </div>
+        <p class="settings-help">金额按每只股票的交易币种计算，买卖各收一次。佣金取“成交额 × 费率”与最低佣金中的较大值，免佣时费率和最低佣金均设为 0。A 股、港股税费分别估算；美股未含监管费。</p>
+      </fieldset>
+      <fieldset class="settings-section">
+        <legend>行情刷新</legend>
+        <label class="toggle"><input type="checkbox" id="auto-refresh" /><span class="switch" aria-hidden="true"></span>自动刷新行情</label>
+        <div class="settings-fields refresh-fields">
+          <label class="settings-field" for="refresh-seconds"><span>刷新间隔（秒）</span><input id="refresh-seconds" type="number" min="1" max="86400" step="1" value="30" disabled /></label>
+        </div>
+        <p class="settings-help">支持 1～86400 秒。自动更新报价和分时图，保留已填写的基准价及测算参数；页面切到后台时暂停，返回后恢复。</p>
+      </fieldset>
+      <p id="settings-error" class="settings-error" role="alert" hidden></p>
+      <div class="dialog-footer settings-footer">
+        <span class="selected-stock">设置保存在当前浏览器</span>
+        <div class="head-actions"><button class="btn btn-ghost" id="cancel-settings" type="button">取消</button><button class="btn btn-primary" type="submit">保存设置</button></div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="stock-dialog" aria-labelledby="stock-dialog-title">
+    <form id="stock-search-form">
+      <div class="dialog-head">
+        <div><div class="eyebrow">Explore Markets</div><h2 id="stock-dialog-title">添加股票</h2></div>
+        <button class="btn btn-ghost btn-icon" id="close-stock-dialog" type="button" aria-label="关闭添加股票">×</button>
+      </div>
+      <fieldset class="market-tabs" aria-label="选择股票市场">
+        <legend class="sr-only">选择股票市场</legend>
+        <label><input type="radio" name="market" value="CN" checked /><span>A 股</span></label>
+        <label><input type="radio" name="market" value="HK" /><span>港股</span></label>
+        <label><input type="radio" name="market" value="US" /><span>美股</span></label>
+      </fieldset>
+      <label class="search-label" for="stock-query">搜索股票</label>
+      <div class="search-control">
+        <input id="stock-query" type="search" placeholder="输入股票名称、代码或拼音" autocomplete="off" maxlength="80" autofocus aria-controls="search-results" />
+        <button class="btn btn-ghost" id="search-stock" type="button">搜索</button>
+      </div>
+      <p id="search-status" class="search-status" role="status" aria-live="polite">输入关键词，搜索 A 股股票</p>
+      <div id="search-results" class="search-results" role="listbox" aria-label="股票搜索结果"></div>
+      <div class="dialog-footer">
+        <span id="selected-stock" class="selected-stock">尚未选择股票</span>
+        <div class="head-actions">
+          <button class="btn btn-ghost" id="cancel-stock-dialog" type="button">取消</button>
+          <button class="btn btn-primary" id="confirm-add-stock" type="submit" disabled>确定添加</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="assets/market-data.js"></script>
+  <script src="assets/charts.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
